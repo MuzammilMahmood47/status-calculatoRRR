@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Element Analytics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap');
+        
+        body { font-family: 'Outfit', sans-serif; background: #0f172a; color: white; }
+        .urdu { font-family: 'Noto Nastaliq Urdu', serif; line-height: 2; }
+        
+        /* Glassmorphism Card */
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .trait-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .trait-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
+            transform: translateX(-100%);
+            transition: 0.5s;
+        }
+
+        .trait-card:hover::before { transform: translateX(100%); }
+
+        .selected-trait {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+            border-color: #60a5fa !important;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.5);
+        }
+
+        .hidden { display: none; }
+        .fade-in { animation: fadeIn 0.6s ease-out forwards; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex items-center justify-center">
+
+    <div class="max-w-4xl w-full">
+        
+        <!-- Header -->
+        <div class="text-center mb-10 fade-in">
+            <h1 class="text-4xl md:text-5xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-500">
+                Elemental Analytics
+            </h1>
+            <p class="text-slate-400 mt-2 text-lg">Advanced Personality & Wealth Potential Profiler</p>
+        </div>
+
+        <!-- Quiz Section -->
+        <div id="quiz-section" class="glass rounded-3xl p-6 md:p-10 fade-in">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+                <div>
+                    <h2 class="text-xl font-semibold">Select your dominant traits</h2>
+                    <p class="text-slate-400 text-sm">Tap all that apply to you</p>
+                </div>
+                <div class="bg-slate-800 px-4 py-2 rounded-full border border-slate-700">
+                    <span id="counter" class="text-blue-400 font-bold">0</span> <span class="text-slate-400 text-sm">Selected</span>
+                </div>
+            </div>
+
+            <div id="trait-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <!-- Traits injected via JS -->
+            </div>
+
+            <button onclick="calculateAdvancedResult()" class="w-full mt-10 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-bold py-5 rounded-2xl shadow-lg transition-all transform hover:scale-[1.01] active:scale-[0.99] text-lg tracking-wide">
+                Analyze My Element
+            </button>
+        </div>
+
+        <!-- Result Dashboard -->
+        <div id="result-dashboard" class="hidden fade-in space-y-6">
+            
+            <!-- Top Row: Winner & Chart -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                <!-- Main Result Card -->
+                <div class="glass rounded-3xl p-8 col-span-2 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-32 bg-blue-500 opacity-10 blur-3xl rounded-full"></div>
+                    
+                    <div class="flex items-center gap-6 mb-6">
+                        <div id="winner-icon" class="text-6xl animate-bounce"></div>
+                        <div>
+                            <p class="text-slate-400 text-sm uppercase tracking-widest font-semibold">Dominant Element</p>
+                            <h2 id="winner-name" class="text-3xl md:text-4xl font-bold text-white"></h2>
+                            <p id="winner-urdu" class="urdu text-blue-400 text-lg"></p>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800/50 rounded-xl p-4 border border-slate-700/50 mb-6">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-slate-300">Billionaire Tendency</span>
+                            <span id="wealth-score" class="text-green-400 font-bold text-xl"></span>
+                        </div>
+                        <div class="w-full bg-slate-700 rounded-full h-2.5">
+                            <div id="wealth-bar" class="bg-green-500 h-2.5 rounded-full" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Qualities & Challenges Section -->
+                    <div class="space-y-4">
+                        <div class="bg-slate-800/40 p-4 rounded-xl border-l-4 border-blue-500">
+                            <p class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-1">Qualities / خوبیاں</p>
+                            <p id="qualities-text" class="text-slate-200 font-medium leading-relaxed text-sm"></p>
+                        </div>
+                        <div class="bg-slate-800/40 p-4 rounded-xl border-l-4 border-red-500">
+                            <p class="text-xs font-bold text-red-400 uppercase tracking-widest mb-1">Challenges / مشکلات</p>
+                            <p id="challenges-text" class="text-slate-200 font-medium leading-relaxed text-sm"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Radar Chart Card -->
+                <div class="glass rounded-3xl p-4 flex flex-col items-center justify-center">
+                    <h3 class="text-slate-400 text-sm font-bold mb-4 uppercase">Personality Shape</h3>
+                    <div class="w-full h-64">
+                        <canvas id="elementChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Breakdown Row -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="glass rounded-3xl p-6">
+                    <h3 class="text-lg font-bold mb-4 border-b border-slate-700 pb-2">Full Breakdown</h3>
+                    <div id="breakdown-bars" class="space-y-4">
+                        <!-- Bars injected JS -->
+                    </div>
+                </div>
+
+                <div class="glass rounded-3xl p-6">
+                    <h3 class="text-lg font-bold mb-4 border-b border-slate-700 pb-2">Famous Matches</h3>
+                    <p id="famous-matches" class="text-slate-300 italic leading-relaxed"></p>
+                    
+                    <div class="mt-6 p-4 bg-blue-900/20 rounded-xl border border-blue-500/20">
+                        <h4 class="text-blue-400 font-bold text-sm uppercase mb-2">Hybrid Analysis</h4>
+                        <p id="hybrid-analysis" class="text-sm text-slate-300">Select traits to see your unique combination analysis.</p>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="resetApp()" class="w-full py-4 rounded-xl border border-slate-600 text-slate-400 hover:bg-slate-800 transition-colors">
+                Start New Analysis
+            </button>
+
+        </div>
+
+        <!-- Footer Credits -->
+        <div class="mt-12 text-center text-slate-500 text-sm pb-8 fade-in">
+            <p>Prepared by <span class="text-blue-400 font-semibold">Muzammil Mahmood</span> & <span class="text-purple-400 font-semibold">Saqib Zahid</span></p>
+        </div>
+    </div>
+
+    <script>
+        // --- Data ---
+        const elements = {
+            Fire: {
+                urdu: "آتشی (Agni)",
+                color: '#ef4444', 
+                traits: [
+                    {en: "Highly Driven", ur: "انتہائی پرجوش"}, {en: "Risk Taker", ur: "خطرہ مول لینے والا"},
+                    {en: "Short Temper", ur: "تیز مزاج"}, {en: "Stubborn", ur: "ضدی"},
+                    {en: "Leader", ur: "قائدانہ صلاحیت"}, {en: "Impulsive", ur: "جلد باز"}
+                ],
+                wealth: 85,
+                wealthText: "~35% (High)",
+                qualities: "Intense energy, strong leadership, highly driven, visionary (بھرپور توانائی، قیادت، صاحبِ بصیرت)",
+                challenges: "Stubborn, short temper, hate compromise, impulsive (ضدی، غصہ، جلد باز)",
+                examples: "Imran Khan, Elon Musk, Donald Trump"
+            },
+            Air: {
+                urdu: "ہوائی (Hawa)",
+                color: '#f59e0b',
+                traits: [
+                    {en: "Social", ur: "ملنسار"}, {en: "Adaptable", ur: "لچکدار"},
+                    {en: "Creative", ur: "تخلیقی"}, {en: "Inconsistent", ur: "غیر مستقل"},
+                    {en: "Talkative", ur: "باتونی"}, {en: "Hate Routine", ur: "معمول سے بیزار"}
+                ],
+                wealth: 50,
+                wealthText: "~20% (Moderate)",
+                qualities: "Joyful, social, adaptable, intellectual (خوش مزاج، ملنسار، لچکدار، ذہین)",
+                challenges: "Inconsistent, get bored fast, commitment issues (غیر مستقل مزاجی، اکتا جانا)",
+                examples: "Barack Obama, Bilawal Bhutto"
+            },
+            Water: {
+                urdu: "آبی (Pani)",
+                color: '#3b82f6',
+                traits: [
+                    {en: "Calm", ur: "پرسکون"}, {en: "Empathetic", ur: "ہمدرد"},
+                    {en: "Intuitive", ur: "حساس"}, {en: "Can't Say No", ur: "انکار نہیں کر سکتے"},
+                    {en: "Friendly", ur: "دوستانہ"}, {en: "Emotional", ur: "جذباتی"}
+                ],
+                wealth: 20,
+                wealthText: "< 6% (Low)",
+                qualities: "Calm, flexible, friendly, intuitive, empathetic (پراسکون، لچکدار، ہمدرد، حساس)",
+                challenges: "Can’t say no, easily exploited, over-sensitive (نا کہنا مشکل، جذباتی استحصال)",
+                examples: "Edhi Sahab, Mother Teresa"
+            },
+            Earth: {
+                urdu: "خاکی (Mitti)",
+                color: '#10b981',
+                traits: [
+                    {en: "Stable", ur: "مستحکم"}, {en: "Deep Thinker", ur: "گہری سوچ"},
+                    {en: "Persistent", ur: "ثابت قدم"}, {en: "Overthinker", ur: "زیادہ سوچنا"},
+                    {en: "Practical", ur: "عملی انسان"}, {en: "Slow Decisions", ur: "سست فیصلے"}
+                ],
+                wealth: 35,
+                wealthText: "~12% (Steady)",
+                qualities: "Stable, serious, deep thinkers, persistent, grounded (مستحکم، سنجیدہ، گہری سوچ، عملی پسند)",
+                challenges: "Overthinking, slow decisions, resistant to change (زیادہ سوچنا، سست فیصلے)",
+                examples: "Bill Gates, Allama Iqbal"
+            }
+        };
+
+        // --- State ---
+        let selectedTraits = new Set();
+        let chartInstance = null;
+
+        // --- Init ---
+        function init() {
+            const grid = document.getElementById('trait-grid');
+            grid.innerHTML = '';
+            
+            // Flatten and shuffle traits for discovery
+            let allTraits = [];
+            Object.keys(elements).forEach(key => {
+                elements[key].traits.forEach(t => allTraits.push({...t, type: key}));
+            });
+            
+            // Simple shuffle
+            allTraits.sort(() => Math.random() - 0.5);
+
+            allTraits.forEach(t => {
+                const div = document.createElement('div');
+                div.className = 'trait-card glass p-4 rounded-xl cursor-pointer border border-slate-700 hover:border-blue-500 flex flex-col justify-center items-center text-center h-28';
+                div.innerHTML = `
+                    <span class="font-bold text-sm md:text-base">${t.en}</span>
+                    <span class="urdu text-xs text-slate-400 mt-1">${t.ur}</span>
+                `;
+                div.onclick = () => toggleTrait(div, t.en);
+                grid.appendChild(div);
+            });
+        }
+
+        function toggleTrait(el, traitName) {
+            if (selectedTraits.has(traitName)) {
+                selectedTraits.delete(traitName);
+                el.classList.remove('selected-trait');
+            } else {
+                selectedTraits.add(traitName);
+                el.classList.add('selected-trait');
+            }
+            document.getElementById('counter').innerText = selectedTraits.size;
+        }
+
+        function calculateAdvancedResult() {
+            if (selectedTraits.size < 3) return alert("Please select at least 3 traits for accurate analysis.");
+
+            // Scoring
+            let scores = { Fire: 0, Air: 0, Water: 0, Earth: 0 };
+            selectedTraits.forEach(trait => {
+                for (let key in elements) {
+                    if (elements[key].traits.some(t => t.en === trait)) scores[key]++;
+                }
+            });
+
+            // Calculate Max & Percentages
+            const total = selectedTraits.size;
+            const entries = Object.entries(scores).sort((a,b) => b[1] - a[1]);
+            const winnerKey = entries[0][0];
+            const runnerUpKey = entries[1][0];
+            const winnerData = elements[winnerKey];
+
+            // UI Reveal
+            document.getElementById('quiz-section').classList.add('hidden');
+            document.getElementById('result-dashboard').classList.remove('hidden');
+            window.scrollTo(0,0);
+
+            // 1. Main Card
+            document.getElementById('winner-name').innerText = winnerKey;
+            document.getElementById('winner-urdu').innerText = winnerData.urdu;
+            document.getElementById('winner-icon').innerText = keyToIcon(winnerKey);
+            document.getElementById('wealth-score').innerText = winnerData.wealthText;
+            document.getElementById('wealth-bar').style.width = winnerData.wealth + "%";
+            
+            // Inject Qualities and Challenges
+            document.getElementById('qualities-text').innerText = winnerData.qualities;
+            document.getElementById('challenges-text').innerText = winnerData.challenges;
+
+            // 2. Chart
+            renderChart(scores);
+
+            // 3. Breakdown Bars
+            const barsContainer = document.getElementById('breakdown-bars');
+            barsContainer.innerHTML = '';
+            entries.forEach(([key, val]) => {
+                const pct = Math.round((val / total) * 100);
+                if (pct > 0) {
+                    barsContainer.innerHTML += `
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span>${key}</span>
+                                <span class="text-slate-400">${pct}%</span>
+                            </div>
+                            <div class="w-full bg-slate-700 rounded-full h-2">
+                                <div class="h-2 rounded-full" style="width: ${pct}%; background-color: ${elements[key].color}"></div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            // 4. Examples & Hybrid Analysis
+            document.getElementById('famous-matches').innerText = winnerData.examples;
+            
+            // Hybrid Logic
+            let hybridText = "";
+            if (scores[runnerUpKey] > 0) {
+                if ((winnerKey === 'Fire' && runnerUpKey === 'Earth') || (winnerKey === 'Earth' && runnerUpKey === 'Fire')) {
+                    hybridText = "🔥 + 🌍 The Builder: You have the vision of Fire and the discipline of Earth. High success potential.";
+                } else if ((winnerKey === 'Fire' && runnerUpKey === 'Air') || (winnerKey === 'Air' && runnerUpKey === 'Fire')) {
+                    hybridText = "🔥 + 💨 The Innovator: Explosive creativity, but you risk burning out quickly without grounding.";
+                } else if ((winnerKey === 'Water' && runnerUpKey === 'Earth') || (winnerKey === 'Earth' && runnerUpKey === 'Water')) {
+                    hybridText = "💧 + 🌍 The Nurturer: Extremely stable and caring, but you may struggle to take big financial risks.";
+                } else {
+                    hybridText = `You are primarily ${winnerKey}, but your ${runnerUpKey} side adds nuance to your personality.`;
+                }
+            } else {
+                hybridText = `You are a pure ${winnerKey} archetype. Very rare and intense.`;
+            }
+            document.getElementById('hybrid-analysis').innerText = hybridText;
+        }
+
+        function renderChart(scores) {
+            const ctx = document.getElementById('elementChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: Object.keys(scores),
+                    datasets: [{
+                        label: 'Elemental Balance',
+                        data: Object.values(scores),
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        borderColor: '#3b82f6',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#fff'
+                    }]
+                },
+                options: {
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(255,255,255,0.1)' },
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            pointLabels: { color: 'white', font: {size: 12} },
+                            ticks: { display: false, backdropColor: 'transparent' }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function keyToIcon(key) {
+            const icons = { Fire: '🔥', Air: '💨', Water: '💧', Earth: '🌍' };
+            return icons[key];
+        }
+
+        function resetApp() {
+            selectedTraits.clear();
+            document.getElementById('counter').innerText = '0';
+            document.getElementById('result-dashboard').classList.add('hidden');
+            document.getElementById('quiz-section').classList.remove('hidden');
+            init(); // re-shuffle
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
